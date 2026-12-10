@@ -76,7 +76,8 @@ return {
 
 		-- local python_lsp = "pyrefly"
 		-- local python_lsp = "ty"
-		local python_lsp = "pyright"
+		-- local python_lsp = "pyright"
+		local python_lsp = "zuban"
 
 		if python_lsp == "pyrefly" then
 			vim.lsp.config("pyrefly", { on_attach = on_attach })
@@ -97,6 +98,31 @@ return {
 				},
 			})
 			vim.lsp.enable("pyright")
+		elseif python_lsp == "zuban" then
+			-- zuban has no way to disable type checking over LSP, so keep only
+			-- syntax errors and drop the rest of the diagnostics client-side.
+			local function syntax_only(d)
+				return d.code == "syntax"
+			end
+			vim.lsp.config("zuban", {
+				on_attach = on_attach,
+				handlers = {
+					-- zuban uses pull diagnostics; the push handler is a fallback
+					["textDocument/diagnostic"] = function(err, result, ctx)
+						if result and result.items then
+							result.items = vim.tbl_filter(syntax_only, result.items)
+						end
+						return vim.lsp.diagnostic.on_diagnostic(err, result, ctx)
+					end,
+					["textDocument/publishDiagnostics"] = function(err, result, ctx)
+						if result and result.diagnostics then
+							result.diagnostics = vim.tbl_filter(syntax_only, result.diagnostics)
+						end
+						return vim.lsp.diagnostic.on_publish_diagnostics(err, result, ctx)
+					end,
+				},
+			})
+			vim.lsp.enable("zuban")
 		end
 
 		-- Pyright
